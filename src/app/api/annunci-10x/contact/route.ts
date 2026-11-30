@@ -2,7 +2,6 @@ import { normalizeCheckupContact } from '@/lib/annunci-10x/checkup-contact';
 import { normalizeEmailAddress } from '@/lib/annunci-10x/lead-verification';
 import { NextResponse } from 'next/server';
 import { Annunci10xPublicError, saveAnnunci10xLeadContact } from '@/lib/annunci-10x';
-import { syncAnnunci10xLead } from '@/lib/annunci-10x/highlevel';
 import { createContext, getSessionCookie, readJsonBody, toErrorResponse } from '../_shared';
 
 export const runtime = 'nodejs';
@@ -43,13 +42,12 @@ export async function POST(request: Request) {
         await context.persistence.appendAnswer({ ...cookie, interviewStep: 'ROLE', questionId, rawAnswer });
       }
     }
-    const crm = await syncAnnunci10xLead({ session: cookie, persistence: context.persistence });
     return NextResponse.json({
       ok: true,
       contactSaved: saved.contactSaved,
       verificationRequired: saved.verificationRequired,
       emailVerified: saved.emailVerified,
-      crmStatus: crm.status,
+      crmStatus: 'NOT_CONFIGURED',
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return toErrorResponse(error);
