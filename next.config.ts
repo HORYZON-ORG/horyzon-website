@@ -19,6 +19,12 @@ const recruitingMetaCsp = csp
  .replace("script-src 'self'", "script-src 'self' https://connect.facebook.net")
  .replace("img-src 'self'", "img-src 'self' https://www.facebook.com")
  .replace("connect-src 'self'", "connect-src 'self' https://www.facebook.com");
+// Automation Lab funnel: Meta Pixel and Google tag, loaded by the page only after the iubenda choice.
+const automationLabCsp = csp
+ .replace("script-src 'self'", "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com")
+ .replace("img-src 'self'", "img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://*.google-analytics.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.it")
+ .replace("connect-src 'self'", "connect-src 'self' https://www.facebook.com https://connect.facebook.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://googleads.g.doubleclick.net https://www.google.com")
+ .replace("frame-src *.iubenda.com", "frame-src *.iubenda.com https://td.doubleclick.net https://www.googletagmanager.com");
 // Both representations of / must bypass HTTP caches while Next overwrites Vary.
 // This affects response caching only: the real home remains prerendered for Readable.
 const readableCacheHeaders = [
@@ -51,6 +57,9 @@ const nextConfig: NextConfig = {
   ] }, { source: '/recruiting/check-up-annuncio', headers: [
    { key: 'Content-Security-Policy', value: recruitingMetaCsp },
    { key: 'Referrer-Policy', value: 'strict-origin' },
+  ] }, { source: '/architetti-digitali/automation-lab', headers: [
+   { key: 'Content-Security-Policy', value: automationLabCsp },
+   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
   ] }, { source: '/recruiting', headers: [
    { key: 'Content-Security-Policy', value: csp
     .replace("img-src 'self'", "img-src 'self' https://performia.com/media/mvtayfzl-1rjc49gn.webp")
