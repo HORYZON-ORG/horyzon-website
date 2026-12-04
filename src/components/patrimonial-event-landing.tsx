@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { PatrimonialLeadForm } from './patrimonial-lead-form';
 import { EventNotesContext } from './patrimonial-event-form';
 import { EventSessionProvider, EventSessionValue } from './patrimonial-event-clock';
-import { eventSession as defaultSession, type EventSession } from '@/content/patrimonial-event-session';
+import { eventSession as defaultSession, eventDateLabels, type EventSession } from '@/content/patrimonial-event-session';
 import { eventScenes, eventFormTitle, eventCalculator, eventHorizons, type EventHorizon, eventAllocation, eventInstruments, eventKnowledgeLevels, eventProfiles, eventNotes } from '@/content/patrimonial-event-content';
 import styles from './patrimonial-event.module.css';
 import architectHeader from './patrimonial-architect-header.module.css';
@@ -48,7 +48,11 @@ const evenings = [
 export function PatrimonialEventLanding({ contractVersion, registrationEnabled = false, session = defaultSession }: { contractVersion?: typeof PATRIMONIAL_V2; registrationEnabled?: boolean; session?: EventSession }) {
   const registrationOpen = registrationEnabled;
   const signupTarget = registrationOpen ? '#modulo-iscrizione' : '#richiesta';
-  const editionScheduled = session.status === 'CONFIRMED';
+  const date = eventDateLabels(session);
+  const editionScheduled = date.scheduled;
+  // "9 dicembre · ore 21:00" when a date is fixed, otherwise "Prossima data in arrivo".
+  const when = editionScheduled ? date.shortDate + ' · ore ' + date.time : 'Prossima data in arrivo';
+  const duration = date.durationMinutes + ' minuti';
   const [scene, setScene] = useState<string | null>(null);
   const [selectedProfile, setSelectedProfile] = useState('');
   const [amount, setAmount] = useState(10000);
@@ -82,13 +86,13 @@ export function PatrimonialEventLanding({ contractVersion, registrationEnabled =
 </header>
 
 <div data-event-section="urgency" className={[styles.s001].join(' ')}>
-<span className={styles.s002}><span className={styles["live-dot"]} aria-hidden="true" />{editionScheduled ? '9 dicembre · ore 21:00 · iscrizioni aperte' : registrationOpen ? 'Iscrizioni in preparazione · 9 dicembre ore 21:00' : '9 dicembre ore 21:00 · incontro online gratuito'}</span>
+<span className={styles.s002}><span className={styles["live-dot"]} aria-hidden="true" />{registrationOpen ? when + ' · iscrizioni aperte' : when + ' · incontro online gratuito'}</span>
 </div>
 
 <div data-event-section="hero" id="inizio-evento" className={[styles["hero"], styles.s004].join(' ')}>
 <div className={[styles["hero-inner"], styles.s010].join(' ')}>
 <div className={[styles.s011].join(' ')}>
-<div className={[styles["label"], styles["load-1"], styles.s012].join(' ')}>Evento online gratuito · Mercoledì 9 dicembre 2026 · Ore 21:00 · 60 minuti più eventuali domande</div>
+<div className={[styles["label"], styles["load-1"], styles.s012].join(' ')}>{editionScheduled ? 'Evento online gratuito · ' + date.fullDate + ' · Ore ' + date.time + ' · ' + duration + ' più eventuali domande' : 'Evento online gratuito · Prossima data in arrivo · ' + duration + ' più eventuali domande'}</div>
 <h1 className={[styles["load-2"], styles.s013].join(' ')}>Quello che le banche <span className={[styles["chip-lime"], styles.s014].join(' ')}>non</span> dicono.</h1>
 <p className={[styles["load-3"], styles.s015].join(' ')}>Un incontro online di 60 minuti per vedere il denaro come lo guarda chi un patrimonio lo costruisce e lo protegge da generazioni. <strong className={[styles.s003].join(' ')}>Inflazione, diversificazione, metalli preziosi, immobili, ETF e obbligazioni</strong>: capirli prima di affidare i tuoi risparmi a chiunque.</p>
 {editionScheduled && <div className={[styles["load-4"], styles.s016].join(' ')}>
@@ -101,13 +105,13 @@ export function PatrimonialEventLanding({ contractVersion, registrationEnabled =
 </div>
 </div>}
 <div className={[styles["stack-m"], styles["load-4"], styles.s022].join(' ')}>
-<a href={signupTarget} className={[styles.cta, styles.s023].join(' ')}>{registrationOpen ? "Iscriviti gratis all’evento del 9 dicembre" : "Informazioni sull’evento"}
+<a href={signupTarget} className={[styles.cta, styles.s023].join(' ')}>{registrationOpen ? (editionScheduled ? 'Iscriviti gratis all’evento del ' + date.shortDate : 'Iscriviti gratis: ti avvisiamo noi') : "Informazioni sull’evento"}
 <Arrow size={20} /></a>
-{registrationOpen ? <div className={[styles.s024].join(' ')}><strong>Iscrizioni aperte</strong> · {session.eventLabel}. Ricevi conferma e promemoria via email.</div> : <div className={[styles.s024].join(' ')}>9 dicembre 2026 · Ore 21:00 · 60 minuti con domande e risposte.</div>}
+{registrationOpen ? <div className={[styles.s024].join(' ')}><strong>Iscrizioni aperte</strong> · {session.eventLabel}. Ricevi conferma e promemoria via email.</div> : <div className={[styles.s024].join(' ')}>{when} · {duration} con domande e risposte.</div>}
 </div>
 <div className={[styles.s030].join(' ')}>Gratuito · Online · 60 minuti + eventuali domande</div>
 </div>
-{registrationOpen && !editionScheduled && <div className={[styles["tile-d"], styles["hero-chip"], styles.s031].join(' ')}><div className={styles.s035}>9 dicembre alle 21:00. Le iscrizioni si aprono appena il sistema è pronto.</div></div>}
+{registrationOpen && !editionScheduled && <div className={[styles["tile-d"], styles["hero-chip"], styles.s031].join(' ')}><div className={styles.s035}>La prossima data non è ancora fissata: iscriviti ora e ti avvisiamo via email appena viene decisa.</div></div>}
 </div>
 </div>
 
@@ -371,7 +375,7 @@ export function PatrimonialEventLanding({ contractVersion, registrationEnabled =
 <p className={[styles.s043].join(' ')}>Un quadro più chiaro, e qualcuno con cui guardarlo. L&apos;obiettivo è uno: farti vedere come lavorano i milionari, come gestiscono e proteggono i loro patrimoni.</p>
 </div>
 <div className={[styles.s183].join(' ')}>
-<div className={[styles.s184].join(' ')}><div><strong className={[styles.s185].join(' ')}>Evento live · 9 dicembre ore 21:00</strong><div className={[styles.s119].join(' ')}>60 minuti di contenuti più eventuali domande dal vivo, con la regola 70-10-10-10 da conoscere</div></div><span className={[styles.s186].join(' ')}>Incluso</span></div>
+<div className={[styles.s184].join(' ')}><div><strong className={[styles.s185].join(' ')}>Evento live · {when}</strong><div className={[styles.s119].join(' ')}>{duration} di contenuti più eventuali domande dal vivo, con la regola 70-10-10-10 da conoscere</div></div><span className={[styles.s186].join(' ')}>Incluso</span></div>
 
 
 <div className={[styles.s184].join(' ')}><div><span className={[styles.s187].join(' ')}>BONUS 1</span><br /><strong className={[styles.s185].join(' ')}>La lista delle domande da fare prima di firmare</strong><div className={[styles.s119].join(' ')}>Da portare al prossimo appuntamento in banca</div></div><span className={[styles.s186].join(' ')}>Incluso</span></div>
@@ -385,12 +389,12 @@ export function PatrimonialEventLanding({ contractVersion, registrationEnabled =
 <div className={[styles.s195].join(' ')}>
 <div className={[styles.s196].join(' ')}>
 <div className={[styles["label"], styles.s012].join(' ')}>ULTIMO PASSO</div>
-<h2 className={[styles.reveal, styles.s197].join(' ')}><span data-bind="formTitle">{registrationOpen ? "Iscriviti all’evento del 9 dicembre" : "Calendario e iscrizioni in preparazione"}</span></h2>
-<p className={[styles.s065].join(' ')}>{registrationOpen ? '9 dicembre 2026 · Ore 21:00 · 60 minuti più eventuali domande. Compilando il modulo ti iscrivi direttamente all’evento e ricevi la conferma, il calendario e due promemoria via email.' : 'L’evento è fissato per il 9 dicembre alle 21:00. Le iscrizioni online riprenderanno quando il sistema di registrazione sarà disponibile.'}</p>
-{registrationOpen && <div className={[styles["tile-d"], styles.s198].join(' ')}><div className={styles.s199}>{editionScheduled ? '9 dicembre 2026 · Ore 21:00 · 60 min + domande · Iscrizione diretta' : '9 dicembre 2026 · Ore 21:00 · Iscrizioni in preparazione'}</div></div>}
+<h2 className={[styles.reveal, styles.s197].join(' ')}><span data-bind="formTitle">{registrationOpen ? (editionScheduled ? 'Iscriviti all’evento del ' + date.shortDate : 'Iscriviti al prossimo incontro') : "Calendario e iscrizioni in preparazione"}</span></h2>
+<p className={[styles.s065].join(' ')}>{registrationOpen ? (editionScheduled ? date.fullDate + ' · Ore ' + date.time + ' · ' + duration + ' più eventuali domande. Compilando il modulo ti iscrivi direttamente all’evento e ricevi la conferma, il calendario e due promemoria via email.' : 'La prossima data non è ancora fissata. Compilando il modulo sei già iscritto: appena la data viene decisa ricevi un’email di conferma, poi due promemoria con il link.') : 'Le iscrizioni online riprenderanno quando il sistema di registrazione sarà disponibile.'}</p>
+{registrationOpen && <div className={[styles["tile-d"], styles.s198].join(' ')}><div className={styles.s199}>{editionScheduled ? date.fullDate + ' · Ore ' + date.time + ' · ' + date.durationMinutes + ' min + domande · Iscrizione diretta' : 'Prossima data in arrivo · Iscrizione diretta, conferma automatica via email'}</div></div>}
 <div className={[styles.s201].join(' ')}>
 <span className={[styles.s202].join(' ')}><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span>
-<div><strong>Un incontro per fare chiarezza</strong><div className={[styles.s121].join(' ')}>Mercoledì 9 dicembre alle ore 21:00, online. 60 minuti di contenuti e spazio per eventuali domande. Riceverai conferma e promemoria via email.</div></div>
+<div><strong>Un incontro per fare chiarezza</strong><div className={[styles.s121].join(' ')}>{editionScheduled ? date.fullDate + ' alle ore ' + date.time + ', online.' : 'Online, prossima data in arrivo.'} {duration} di contenuti e spazio per eventuali domande. Riceverai conferma e promemoria via email.</div></div>
 </div>
 </div>
 {registrationOpen ? <EventNotesContext.Provider value={{
@@ -406,7 +410,7 @@ export function PatrimonialEventLanding({ contractVersion, registrationEnabled =
         : [];
     }),
   },
-}}><PatrimonialLeadForm contractVersion={contractVersion} mode="patrimonial-event" presentation="event" selectedProfile={selectedProfile} onProfileChange={setSelectedProfile} /></EventNotesContext.Provider> : <div className={styles.formCard} role="status"><p>Per informazioni sull’incontro del 9 dicembre puoi contattarci direttamente.</p><a href="mailto:info@horyzon.it?subject=Informazioni%20evento%20Quello%20che%20le%20banche%20non%20dicono" className={styles.cta}>Chiedi informazioni <Arrow /></a></div>}
+}}><PatrimonialLeadForm contractVersion={contractVersion} mode="patrimonial-event" presentation="event" selectedProfile={selectedProfile} onProfileChange={setSelectedProfile} /></EventNotesContext.Provider> : <div className={styles.formCard} role="status"><p>Per informazioni sull’incontro puoi contattarci direttamente.</p><a href="mailto:info@horyzon.it?subject=Informazioni%20evento%20Quello%20che%20le%20banche%20non%20dicono" className={styles.cta}>Chiedi informazioni <Arrow /></a></div>}
 </div>
 </div>
 
@@ -416,8 +420,8 @@ export function PatrimonialEventLanding({ contractVersion, registrationEnabled =
 <div className={[styles.s204].join(' ')}>
 {[
   ['È davvero gratuito?', 'Sì, la partecipazione è gratuita e la registrazione conferma direttamente la tua iscrizione. Il confronto facoltativo con un Architetto Patrimoniale si svolge solo se richiesto esplicitamente.'],
-  ['Dove si svolge e cosa mi serve per collegarmi?', 'Online. Ti serve un computer, un tablet o uno smartphone con connessione. L’evento inizia il 9 dicembre 2026 alle 21:00. Dura 60 minuti, più eventuali domande. Le istruzioni per accedere arriveranno via email.'],
-  ['E se non posso partecipare?', 'L’incontro del 9 dicembre dura 60 minuti, più eventuali domande. Per informazioni su materiali o eventuale registrazione scrivi a info@horyzon.it.'],
+  ['Dove si svolge e cosa mi serve per collegarmi?', 'Online. Ti serve un computer, un tablet o uno smartphone con connessione. ' + (editionScheduled ? 'L’evento inizia ' + date.fullDate.toLowerCase() + ' alle ' + date.time + '. ' : 'La prossima data verrà comunicata via email agli iscritti. ') + 'Dura ' + duration + ', più eventuali domande. Il link per collegarti arriva via email con i promemoria.'],
+  ['E se non posso partecipare?', 'L’incontro dura ' + duration + ', più eventuali domande. Per informazioni su materiali o eventuale registrazione scrivi a info@horyzon.it.'],
   ['Devo accendere la videocamera o parlare?', 'No. Puoi seguire in tranquillità e fare domande in chat quando vuoi.'],
   ['Posso partecipare con un familiare?', 'Sì. Le scelte sul patrimonio si fanno meglio insieme.'],
   ['Serve già sapere di finanza?', 'No. Partiamo dalle basi e arriviamo a come ragionano i grandi patrimoni. Ognuno dei quattro profili trova qualcosa per sé.'],
@@ -456,7 +460,7 @@ export function PatrimonialEventLanding({ contractVersion, registrationEnabled =
 <div className={[styles.s219].join(' ')}>
 <div className={[styles["sticky-hide-m"], styles.s220].join(' ')}>
 <strong className={[styles.s221].join(' ')}>Quello che le banche non dicono</strong>
-<span className={[styles.s130].join(' ')}>{editionScheduled ? session.eventLabel : '9 dicembre · ore 21:00 · online · 60 minuti'}</span>
+<span className={[styles.s130].join(' ')}>{editionScheduled ? session.eventLabel : 'Prossima data in arrivo · online · ' + duration}</span>
 </div>
 <a href={signupTarget} className={[styles.cta, styles.s222].join(' ')}>{registrationOpen ? "Iscriviti" : "Info evento"} <span aria-hidden="true">→</span></a>
 </div>

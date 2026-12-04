@@ -66,7 +66,7 @@ const fetchImpl = async (url,init) => {
     assert.equal(lead.locationId,LOCATION);
     assert.equal(lead.externalContactId,HIGHLEVEL);
     assert.equal(lead.sourcePath,'/evento/quello-che-le-banche-non-dicono');
-    assert.equal(lead.editionId,'qclbnd_20261209_2100');
+    if (lead.email !== 'waiting@example.invalid') assert.equal(lead.editionId,'qclbnd_20261209_2100');
     if (lead.qualification) {
       assert.equal(typeof lead.qualification.consultationRequested,'boolean');
       assert.equal(lead.qualification.instruments.length,2);
@@ -134,5 +134,27 @@ const minimal=mkLead({province:'',profile:'',message:'',utm:{},qualification:und
 result=await handlePublicLead(request(minimal),options);
 assert.equal(result.status,200,'only four personal fields and privacy must suffice');
 assert.equal(events.size,3,'new minimal signup is confirmed');
+// No date fixed yet: registration is still accepted (waiting list), no edition hint is sent,
+// and the form is told to show the "we'll email you the date" thank-you page.
+const waitingPayloads=[];
+const waiting=await handlePublicLead(request(mkLead({email:'waiting@example.invalid'})),{
+  ...options,fetchImpl:async(url,init)=>{
+    const parsed=new URL(url);
+    if(parsed.pathname==='/rest/v1/patrimonial_event_editions')return Response.json([]);
+    if(parsed.pathname==='/contacts/upsert')return Response.json({contact:{id:HIGHLEVEL}});
+    if(parsed.pathname==='/rest/v1/rpc/architetti_event_ingest'){
+      const lead=JSON.parse(init.body).p_event;waitingPayloads.push(lead);
+      return Response.json({contactId:CONTACT_ID,registrationId:crypto.randomUUID(),state:'PENDING_EDITION'});
+    }
+    return fetchImpl(url,init);
+  },
+});
+assert.equal(waiting.status,200);
+const waitingBody=await waiting.json();
+assert.equal(waitingBody.ok,true);
+assert.equal(waitingBody.waitlist,true);
+assert.match(waitingBody.message,/appena verrà fissata la data/);
+assert.equal(waitingPayloads.length,1);
+assert.equal('editionId' in waitingPayloads[0],false);
 assert.equal(realFetch !== globalThis.fetch,true);
-console.log('Synthetic Event → HighLevel → Hub: idempotency, qualification, gating and failure semantics PASS');
+console.log('Synthetic Event → HighLevel → Hub: waiting list without date, idempotency, qualification, gating and failure semantics PASS');

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { eventProfiles, eventProfileValue } from '@/content/patrimonial-event-content';
 import { italianProvinceGroups } from '@/content/italian-provinces';
 import styles from './patrimonial-event.module.css';
+import { useEventDate } from './patrimonial-event-clock';
 import type { EventQualification } from '@/lib/public-leads/patrimonial-event-qualification';
 
 export const EventNotesContext = createContext<{notes: string; qualification: Omit<EventQualification, 'consultationRequested'>}>({
@@ -17,13 +18,15 @@ export function PatrimonialEventForm({ selectedProfile, onProfileChange, onSubmi
   revisionRequired: boolean; onNewAttempt: () => void; v2: boolean;
 }) {
   const { notes, qualification } = useContext(EventNotesContext);
+  const date = useEventDate();
+  const when = date.scheduled ? date.shortDate + ' ore ' + date.time : '';
   const [architectCall, setArchitectCall] = useState(false);
   const [region, setRegion] = useState('');
   const [province, setProvince] = useState('');
   const availableProvinces = italianProvinceGroups.find(group => group.region === region)?.provinces ?? [];
   const disabled = status === 'sending' || status === 'success';
   return <form id="modulo-iscrizione" className={styles.formCard} onSubmit={onSubmit} aria-labelledby="patrimonial-event-form-title" aria-busy={status === 'sending'} data-pilot-form="patrimonial-event">
-    <h3 id="patrimonial-event-form-title" className={styles.microTitle}>Iscriviti all’evento · 9 dicembre ore 21:00</h3>
+    <h3 id="patrimonial-event-form-title" className={styles.microTitle}>{date.scheduled ? 'Iscriviti all’evento · ' + when : 'Iscriviti al prossimo incontro · data in arrivo'}</h3>
     <fieldset className={styles.formFields} disabled={disabled}>
       <legend className={styles.formLegend}>Il tuo profilo (facoltativo)</legend>
       <div className={styles.profileChips}>{eventProfiles.map(profile => <button key={profile.label} type="button" className={`${styles.chip} ${selectedProfile === profile.label ? styles.on : ''}`} data-event-profile={profile.label} aria-pressed={selectedProfile === profile.label} onClick={() => onProfileChange?.(profile.label)}>{profile.label}</button>)}</div>
@@ -54,12 +57,12 @@ export function PatrimonialEventForm({ selectedProfile, onProfileChange, onSubmi
           <span id="event-province-help" className={styles.provinceHelp}>Puoi non compilare questo campo. Seleziona prima la regione per vedere le province disponibili.</span>
         </label>
       </div>
-      <p className={styles.privacySummary}>Usiamo i tuoi dati, compreso il cellulare, per registrarti all’evento del 9 dicembre, inviarti la conferma e i promemoria. Questo non autorizza comunicazioni commerciali non pertinenti.</p>
+      <p className={styles.privacySummary}>Usiamo i tuoi dati, compreso il cellulare, per registrarti all’evento{date.scheduled ? ' del ' + date.shortDate : ''}, inviarti la conferma e i promemoria. Questo non autorizza comunicazioni commerciali non pertinenti.</p>
       <details className={styles.privacyDetails}>
         <summary>Leggi le informazioni sul trattamento dei dati</summary>
         <div className={styles.privacyDetailsBody}>
           <p><strong>Titolare:</strong> FELICITÀ S.r.l., Viale Papiniano 28, 20123 Milano. Contatto: <a href="mailto:info@horyzon.it">info@horyzon.it</a>.</p>
-          <p><strong>Finalità:</strong> registrare la tua iscrizione all’evento del 9 dicembre 2026 alle 21:00, inviare conferma e promemoria il giorno prima e 30 minuti prima, e comunicazioni organizzative relative alla partecipazione.</p>
+          <p><strong>Finalità:</strong> registrare la tua iscrizione all’evento{date.scheduled ? ' del ' + date.fullDate.toLowerCase() + ' alle ' + date.time : ' (anche quando la data non è ancora fissata, per avvisarti appena viene decisa)'}, inviare conferma e promemoria il giorno prima e 30 minuti prima, e comunicazioni organizzative relative alla partecipazione.</p>
           <p><strong>Dati:</strong> nome, cognome, email e cellulare sono necessari per gestire l’iscrizione. Regione, provincia e profilo sono facoltativi. Eventuali preferenze e risposte sono usate per contestualizzare la partecipazione. Senza i dati obbligatori non possiamo registrarla.</p>
           <p><strong>Destinatari e diritti:</strong> i dati vengono trattati da Horyzon e dai fornitori dell’infrastruttura e del CRM per le finalità indicate. Puoi esercitare i diritti di accesso, rettifica, cancellazione e gli altri diritti previsti dal GDPR rivolgendoti al titolare, e presentare reclamo al Garante.</p>
           <p>Leggi l’<Link href="/privacy-policy" target="_blank" rel="noopener">informativa privacy completa</Link> per le basi giuridiche, la conservazione e gli ulteriori dettagli.</p>
@@ -78,6 +81,6 @@ export function PatrimonialEventForm({ selectedProfile, onProfileChange, onSubmi
     </button>
     {notice && <p role={status === 'error' ? 'alert' : 'status'} className={styles.formNotice}>{notice}</p>}
     {v2 && revisionRequired && <button type="button" className={styles.formBack} disabled={status === 'sending'} onClick={onNewAttempt}>Ho verificato il precedente invio: avvia una nuova richiesta</button>}
-    <div className={styles.formFine}>L’invio conferma l’iscrizione all’evento del 9 dicembre alle 21:00: 60 minuti, più eventuali domande. Riceverai conferma e promemoria via email, con possibilità di aggiungere l’incontro al calendario. Nessuna newsletter senza consenso separato.</div>
+    <div className={styles.formFine}>{date.scheduled ? 'L’invio conferma l’iscrizione all’evento del ' + when + ': ' + date.durationMinutes + ' minuti, più eventuali domande. Riceverai conferma e promemoria via email, con possibilità di aggiungere l’incontro al calendario.' : 'L’invio ti iscrive subito al prossimo incontro: appena la data viene fissata ricevi un’email di conferma, poi due promemoria con il link.'} Nessuna newsletter senza consenso separato.</div>
   </form>;
 }

@@ -4,7 +4,7 @@ import { eventEmailReady, renderEventEmailFrame } from './patrimonial-event-conf
 import { EVENT_PAGE } from './patrimonial-event-calendar.ts';
 
 type Config = Readonly<Record<string, string | undefined>>;
-type Kind = 'DAY_BEFORE' | 'HALF_HOUR';
+type Kind = 'DAY_BEFORE' | 'HALF_HOUR' | 'MANUAL';
 type Claim = {
   registrationId: string; kind: Kind; recipient: string; firstName: string;
   leaseToken: string; sendAt: string; eventStartsAt: string; joinUrl: string;
@@ -46,6 +46,7 @@ export function eventReminderContent(kind: Kind, firstName: string, joinUrl: str
   const first = firstName.replace(/[\r\n<>]/g, ' ').trim().slice(0, 80);
   const greeting = first ? 'Ciao ' + first + ',' : 'Ciao,';
   const isDayBefore = kind === 'DAY_BEFORE';
+  const isManual = kind === 'MANUAL';
   const date = new Date(eventStartsAt);
   const day = date.toLocaleDateString('it-IT', {
     timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -53,12 +54,16 @@ export function eventReminderContent(kind: Kind, firstName: string, joinUrl: str
   const time = date.toLocaleTimeString('it-IT', {
     timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit',
   });
-  const subject = isDayBefore
-    ? 'Domani alle ' + time + ' | Quello che le banche non dicono'
-    : 'Tra 30 minuti inizia l’evento Horyzon · ecco il link';
-  const intro = isDayBefore
-    ? 'Domani ci vediamo online per «Quello che le banche non dicono».'
-    : 'Tra poco inizia «Quello che le banche non dicono». Ti aspettiamo!';
+  const subject = isManual
+    ? 'Il tuo link per «Quello che le banche non dicono» · ' + day + ' ore ' + time
+    : isDayBefore
+      ? 'Domani alle ' + time + ' | Quello che le banche non dicono'
+      : 'Tra 30 minuti inizia l’evento Horyzon · ecco il link';
+  const intro = isManual
+    ? 'Ecco di nuovo il tuo link per partecipare a «Quello che le banche non dicono».'
+    : isDayBefore
+      ? 'Domani ci vediamo online per «Quello che le banche non dicono».'
+      : 'Tra poco inizia «Quello che le banche non dicono». Ti aspettiamo!';
   const text = [
     greeting, intro,
     'Evento online gratuito · ' + day + ' · ore ' + time + ' (ora italiana).',
@@ -68,16 +73,16 @@ export function eventReminderContent(kind: Kind, firstName: string, joinUrl: str
     'Horyzon Benessere Patrimoniale · ' + EVENT_PAGE,
   ].join('\n\n');
   const html = renderEventEmailFrame({
-    preheader: isDayBefore ? 'Il link per partecipare domani è pronto.' : 'Il tuo link per partecipare tra poco.',
-    eyebrow: isDayBefore ? 'PROMEMORIA · DOMANI' : 'PROMEMORIA · 30 MINUTI',
-    headline: isDayBefore ? 'Ci vediamo domani.' : 'Tra poco si comincia.',
+    preheader: isManual ? 'Il tuo link di accesso all’evento.' : isDayBefore ? 'Il link per partecipare domani è pronto.' : 'Il tuo link per partecipare tra poco.',
+    eyebrow: isManual ? 'IL TUO LINK DI ACCESSO' : isDayBefore ? 'PROMEMORIA · DOMANI' : 'PROMEMORIA · 30 MINUTI',
+    headline: isManual ? 'Ecco il tuo link.' : isDayBefore ? 'Ci vediamo domani.' : 'Tra poco si comincia.',
     bodyHtml: [
       '<p style="font-size:18px;font-weight:700;color:#0B222A;margin:0 0 13px">' + escapeHtml(greeting) + '</p>',
       '<p style="font-size:16px;line-height:26px;color:#3A4C52;margin:0 0 22px">' + escapeHtml(intro) + '</p>',
       '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F5F3EB;border:1px solid #E4E5D7"><tr><td style="padding:22px">',
       '<p style="font-size:12px;font-weight:800;color:#64794A;margin:0 0 8px;text-transform:uppercase">' + escapeHtml(day) + '</p>',
       '<p style="font-size:31px;font-weight:800;color:#0B222A;margin:0 0 8px">ORE ' + escapeHtml(time) + '</p>',
-      '<p style="font-size:13px;line-height:20px;margin:0;color:#4C6165">Online · Gratuito · 60 minuti più eventuali domande</p>',
+      '<p style="font-size:13px;line-height:20px;margin:0;color:#4C6165">Online · Gratuito · Incontro più eventuali domande</p>',
       '</td></tr></table>',
       '<p style="font-size:15px;font-weight:700;color:#0B222A;margin:25px 0 13px">Questo è il tuo link di accesso all’evento:</p>',
       '<a class="email-button" href="' + escapeHtml(joinUrl) + '" style="display:block;padding:18px 19px;background:#CCEB59;color:#0B222A;font-size:15px;font-weight:800;text-decoration:none;text-align:center">COLLEGATI ALL’EVENTO &nbsp; ›</a>',
@@ -140,6 +145,57 @@ export async function sendOneEventReminder(options: {
   return success ? 'SENT' : 'FAILED';
 }
 
+type ManualClaim = {
+  id: string; registrationId: string; recipient: string; firstName: string;
+  leaseToken: string; eventStartsAt: string; joinUrl: string;
+};
+/** One staff-requested "resend the link" from the Hub «Iscritti evento» section. */
+export async function sendOneManualEventReminder(options: {
+  env?: Config; fetchImpl?: typeof fetch;
+} = {}): Promise<'SENT' | 'FAILED' | 'NONE' | 'NOT_CONFIGURED'> {
+  const env = options.env ?? process.env;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  if (!eventEmailReady(env)) return 'NOT_CONFIGURED';
+  let claim: ManualClaim | null;
+  try {
+    claim = await rpc<ManualClaim | null>('patrimonial_event_manual_reminder_claim', {}, env, fetchImpl);
+  } catch { return 'FAILED'; }
+  if (!claim) return 'NONE';
+  if (!uuid(claim.id) || !uuid(claim.registrationId) || !uuid(claim.leaseToken)
+    || typeof claim.recipient !== 'string' || claim.recipient.length > 254
+    || !claim.recipient.includes('@') || !validMeetingUrl(claim.joinUrl)
+    || !Number.isFinite(Date.parse(claim.eventStartsAt)))
+    return 'FAILED';
+  let success = false;
+  let providerId: string | null = null;
+  try {
+    const content = eventReminderContent('MANUAL', claim.firstName, claim.joinUrl, claim.eventStartsAt);
+    const from = env.PATRIMONIAL_EVENT_EMAIL_FROM ?? env.ANNUNCI10X_EMAIL_FROM ?? 'Horyzon <noreply@horyzon.it>';
+    const replyTo = env.PATRIMONIAL_EVENT_EMAIL_REPLY_TO ?? env.ANNUNCI10X_EMAIL_REPLY_TO ?? 'info@horyzon.it';
+    const response = await fetchImpl('https://api.resend.com/emails', {
+      method: 'POST', headers: {
+        Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json',
+        'Idempotency-Key': 'horyzon-event-manual-' + claim.id,
+      },
+      body: JSON.stringify({ from, to: [claim.recipient], reply_to: replyTo, ...content }),
+      redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12000),
+    });
+    if (response.ok) {
+      const result = await response.json() as { id?: unknown };
+      providerId = typeof result.id === 'string' ? result.id : null;
+      success = Boolean(providerId);
+    } else await response.body?.cancel().catch(() => {});
+  } catch { /* The database lease makes a failed send retryable. */ }
+  try {
+    const finished = await rpc<boolean>('patrimonial_event_manual_reminder_finish', {
+      p_id: claim.id, p_lease_token: claim.leaseToken, p_success: success,
+      p_provider_message_id: providerId,
+    }, env, fetchImpl);
+    if (!finished) return 'FAILED';
+  } catch { return 'FAILED'; }
+  return success ? 'SENT' : 'FAILED';
+}
+
 export async function drainEventReminders(options: {
   limit?: number; env?: Config; fetchImpl?: typeof fetch;
 } = {}) {
@@ -155,6 +211,13 @@ export async function drainEventReminders(options: {
       failed++;
       if (result === 'NOT_CONFIGURED') break;
     }
+  }
+  // Staff "resend link" requests from the Hub, at most a few per minute.
+  for (let i = 0; i < 10; i++) {
+    const result = await sendOneManualEventReminder({ env: options.env, fetchImpl: options.fetchImpl });
+    if (result === 'NONE' || result === 'NOT_CONFIGURED') break;
+    if (result === 'SENT') sent++;
+    else { failed++; break; }
   }
   return { status: 'PROCESSED', sent, failed };
 }

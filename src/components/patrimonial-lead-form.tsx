@@ -131,7 +131,7 @@ function PilotLeadForm({ mode, contractVersion, presentation, selectedProfile = 
         sending.current = false; return;
       }
       setStatus('success'); setNotice(form.success);
-      router.push(`${form.path}/grazie`);
+      router.push(`${form.path}/grazie${mode === 'patrimonial-event' && result.waitlist === true ? '?attesa=1' : ''}`);
     } catch (error) {
       sending.current = false; setStatus('error');
       if (v2 && error instanceof PatrimonialRevisionRequiredError) {

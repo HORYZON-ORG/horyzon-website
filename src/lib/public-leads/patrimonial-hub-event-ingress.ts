@@ -47,14 +47,15 @@ export async function recordEventLeadInHub(input: {
     utm: Object.fromEntries(Object.entries(lead.utm).sort(([a],[b]) => a.localeCompare(b))),
   })).digest('hex');
   const eventId = `webinar:${fingerprint.slice(0,56)}`;
+  // A hint only: the database resolves the bookable edition itself. With no date
+  // fixed the person joins the waiting list and is confirmed automatically later.
   const activeEdition = await publishedEventEditionKey(env, input.fetchImpl ?? fetch);
-  if (!activeEdition) throw new Error('EVENT_EDITION_UNAVAILABLE');
   const payload = {
     eventId, locationId: highlevelLocationId, externalContactId: highlevelContactId,
     fullName: `${lead.firstName} ${lead.lastName}`, email: lead.email,
     phone: lead.phone || null, source: input.source,
     sourcePath: patrimonialEvent.path,
-    editionId: activeEdition, // Only a verified future ACTIVE edition may confirm registration.
+    ...(activeEdition ? { editionId: activeEdition } : {}),
     province: lead.province, profile: lead.profile || null, message: lead.message || null,
     utm: lead.utm, consent: true, marketingConsent: lead.marketingConsent,
     privacyVersion: PATRIMONIAL_PILOT_PRIVACY_VERSION,
@@ -78,7 +79,7 @@ export async function recordEventLeadInHub(input: {
   try { receipt = (await response.json()) as HubIngressResponse; }
   catch { throw new Error('HUB_INGRESS_UNCONFIRMED'); }
   if (!uuid(receipt?.contactId) || !uuid(receipt?.registrationId) ||
-      receipt?.state !== 'CONFIRMED')
+      (receipt?.state !== 'CONFIRMED' && receipt?.state !== 'PENDING_EDITION'))
     throw new Error('HUB_INGRESS_UNCONFIRMED');
   return {registrationId: String(receipt.registrationId), contactId: String(receipt.contactId), state: String(receipt.state)};
 }

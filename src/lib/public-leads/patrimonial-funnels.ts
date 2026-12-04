@@ -71,7 +71,7 @@ export function pilotCrmDetails(lead: PilotLead, now: Date) {
     `Consenso marketing: ${lead.marketingConsent ? 'sì' : 'no'} · ${PATRIMONIAL_PILOT_MARKETING_VERSION}`,
     ...pilotUtmKeys.flatMap(key => lead.utm[key] ? [`${key}: ${lead.utm[key]}`] : []),
     ...(lead.message ? [`Domanda: ${lead.message}`] : []),
-    lead.mode === 'architect-path' ? 'Richiesta ricevuta: nessuna accettazione o ingresso garantito.' : 'Iscrizione confermata: evento 9 dicembre 2026, ore 21:00; 60 minuti più eventuali domande.',
+    lead.mode === 'architect-path' ? 'Richiesta ricevuta: nessuna accettazione o ingresso garantito.' : 'Iscrizione evento registrata in Horyzon: data, conferma e promemoria sono gestiti nell’Hub (Iscritti evento).',
   ];
   return {
     source: `${patrimonialBrand.division} · ${lead.mode} (horyzon.it)`,

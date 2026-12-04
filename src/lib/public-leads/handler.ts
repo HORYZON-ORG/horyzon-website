@@ -128,13 +128,15 @@ export async function handlePublicLead(request: Request, options: Options = {}):
       // Optional CRM tags/notes must never prevent an otherwise valid registration.
       if (pilot.mode === 'patrimonial-event' && env.HORYZON_HUB_EVENT_INGRESS_ENABLED === 'true') {
         let registrationId: string;
+        let waitlist = false;
         try {
           const receipt = await recordEventLeadInHub({
             lead: pilot, highlevelContactId: id, highlevelLocationId: config.locationId,
             source: details.source, env, fetchImpl: options.fetchImpl,
           });
-          if (receipt === 'DISABLED' || receipt.state !== 'CONFIRMED') throw new Error('HUB_NOT_CONFIRMED');
+          if (receipt === 'DISABLED' || (receipt.state !== 'CONFIRMED' && receipt.state !== 'PENDING_EDITION')) throw new Error('HUB_NOT_CONFIRMED');
           registrationId = receipt.registrationId;
+          waitlist = receipt.state === 'PENDING_EDITION';
         } catch {
           return response(502, 'Contatto ricevuto, ma iscrizione non confermata nell’archivio Horyzon. Non inviare nuovamente: scrivi a info@horyzon.it per verificare.');
         }
@@ -145,6 +147,10 @@ export async function handlePublicLead(request: Request, options: Options = {}):
           callHighLevel(crm, `/contacts/${encodeURIComponent(id)}/tags`, { tags: details.tags }),
           callHighLevel(crm, `/contacts/${encodeURIComponent(id)}/notes`, { body: details.note }),
         ]);
+        // Waiting list: registered now, confirmed automatically by email when a date is fixed.
+        if (waitlist) return Response.json({ ok: true, waitlist: true,
+          message: 'Sei iscritto. Ti avviseremo via email appena verrà fissata la data del prossimo incontro.' },
+          { status: 200, headers: { 'Cache-Control': 'no-store' } });
         return response(200, pilotForms[pilot.mode].success);
       }
       await callHighLevel(crm, `/contacts/${encodeURIComponent(id)}/tags`, { tags: details.tags });

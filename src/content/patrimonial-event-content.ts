@@ -51,7 +51,7 @@ const titles: Record<string, string> = {
   Genitore: 'Riserva il tuo posto. Per ciò che vuoi lasciare intero.',
 };
 export function eventFormTitle(profile: string) {
-  return titles[profile] ?? 'Riserva il tuo posto per il 9 dicembre.';
+  return titles[profile] ?? 'Riserva il tuo posto all’incontro.';
 }
 
 // Inflation: cumulated Italian consumer prices over each horizon, ending 2025 (ISTAT, rounded).

@@ -1,4 +1,4 @@
-import { eventSession, type EventSession } from "../../content/patrimonial-event-session.ts";
+import { eventSession, eventDateLabels, type EventSession } from "../../content/patrimonial-event-session.ts";
 
 /**
  * Server-only, fail-closed read of ACTIVE official event editions.
@@ -68,13 +68,12 @@ export async function publishedEventSession(
       taken = Number(match[1]);
       if (!Number.isSafeInteger(taken) || taken < 0) return eventSession;
     }
-    const format = (iso: string) => new Date(iso).toLocaleDateString("it-IT", {
-      timeZone: "Europe/Rome", day: "numeric", month: "long", year: "numeric",
-    });
+    const labels = eventDateLabels({ status: "CONFIRMED", eventDate: sessions[0].startsAt, eventEndDate: sessions[0].endsAt });
     return {
       status: "CONFIRMED",
       eventDate: sessions[0].startsAt,
-      eventLabel: format(sessions[0].startsAt) + ' · ore 21:00 (Italia) · 60 minuti più eventuali domande',
+      eventEndDate: sessions[0].endsAt,
+      eventLabel: labels.fullDate + ' · ore ' + labels.time + ' (Italia) · ' + labels.durationMinutes + ' minuti più eventuali domande',
       editionKey: row.edition_key,
       seatsTotal: capacity ?? 0,
       seatsTaken: taken,
@@ -86,7 +85,8 @@ export async function publishedEventSession(
 }
 
 /** Returns an ACTIVE edition key for server-side signup routing, never client input.
- * Provider errors keep the application in PENDING_EDITION for supervised staging. */
+ * A null result is not an error: the database resolves the bookable edition itself,
+ * or keeps the person on the waiting list until a date is fixed. */
 export async function publishedEventEditionKey(
   env: Settings = process.env,
   fetchImpl: typeof fetch = fetch,
